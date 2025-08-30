@@ -1,0 +1,119 @@
+import random
+import json
+from datetime import datetime
+
+# ---------------- STOCK CLASS ---------------- #
+class Stock:
+    def _init_(self, symbol, price):
+        self.symbol = symbol
+        self.price = price
+
+    def update_price(self):
+        # Random walk price simulation
+        change_percent = random.uniform(-0.05, 0.05)  # ±5%
+        self.price = round(self.price * (1 + change_percent), 2)
+
+# ---------------- MARKET CLASS ---------------- #
+class Market:
+    def _init_(self):
+        self.stocks = {
+            "AAPL": Stock("AAPL", 150),
+            "GOOG": Stock("GOOG", 2800),
+            "TSLA": Stock("TSLA", 700),
+            "AMZN": Stock("AMZN", 3300),
+        }
+
+    def update_market(self):
+        for stock in self.stocks.values():
+            stock.update_price()
+
+    def display(self):
+        print("\n--- Market Data ---")
+        for symbol, stock in self.stocks.items():
+            print(f"{symbol}: ${stock.price}")
+
+# ---------------- PORTFOLIO CLASS ---------------- #
+class Portfolio:
+    def _init_(self):
+        self.cash = 10000
+        self.holdings = {}
+        self.history = []
+
+    def buy(self, stock: Stock, quantity):
+        cost = stock.price * quantity
+        if self.cash >= cost:
+            self.cash -= cost
+            self.holdings[stock.symbol] = self.holdings.get(stock.symbol, 0) + quantity
+            self.history.append((datetime.now().isoformat(), f"BUY {quantity} {stock.symbol} at ${stock.price}"))
+            print(f"Bought {quantity} shares of {stock.symbol}.")
+        else:
+            print("Not enough cash!")
+
+    def sell(self, stock: Stock, quantity):
+        if self.holdings.get(stock.symbol, 0) >= quantity:
+            revenue = stock.price * quantity
+            self.cash += revenue
+            self.holdings[stock.symbol] -= quantity
+            if self.holdings[stock.symbol] == 0:
+                del self.holdings[stock.symbol]
+            self.history.append((datetime.now().isoformat(), f"SELL {quantity} {stock.symbol} at ${stock.price}"))
+            print(f"Sold {quantity} shares of {stock.symbol}.")
+        else:
+            print("Not enough shares!")
+
+    def value(self, market: Market):
+        total_value = self.cash
+        for symbol, qty in self.holdings.items():
+            total_value += qty * market.stocks[symbol].price
+        return round(total_value, 2)
+
+    def display(self, market: Market):
+        print("\n--- Portfolio ---")
+        print(f"Cash: ${self.cash}")
+        for symbol, qty in self.holdings.items():
+            print(f"{symbol}: {qty} shares @ ${market.stocks[symbol].price}")
+        print(f"Total Value: ${self.value(market)}")
+
+    def save(self, filename="portfolio.json"):
+        with open(filename, "w") as f:
+            json.dump({"cash": self.cash, "holdings": self.holdings, "history": self.history}, f, indent=4)
+
+    def load(self, filename="portfolio.json"):
+        try:
+            with open(filename, "r") as f:
+                data = json.load(f)
+                self.cash = data["cash"]
+                self.holdings = data["holdings"]
+                self.history = data["history"]
+        except FileNotFoundError:
+            print("No saved portfolio found.")
+
+# ---------------- MAIN SIMULATION ---------------- #
+def main():
+    market = Market()
+    portfolio = Portfolio()
+    portfolio.load()
+
+    while True:
+        market.update_market()
+        market.display()
+        portfolio.display(market)
+
+        action = input("\nChoose action: [b]uy, [s]ell, [q]uit: ").lower()
+        if action == "b":
+            symbol = input("Enter stock symbol: ").upper()
+            qty = int(input("Enter quantity: "))
+            if symbol in market.stocks:
+                portfolio.buy(market.stocks[symbol], qty)
+        elif action == "s":
+            symbol = input("Enter stock symbol: ").upper()
+            qty = int(input("Enter quantity: "))
+            if symbol in market.stocks:
+                portfolio.sell(market.stocks[symbol], qty)
+        elif action == "q":
+            portfolio.save()
+            print("Portfolio saved. Exiting...")
+            break
+
+if _name_ == "_main_":
+    main()
